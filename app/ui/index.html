@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ensemble Copilot — Local Engineering Console</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --purple: #c084fc;
+      --mono: Consolas, "Cascadia Code", "Fira Code", ui-monospace, monospace;
+      --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: 0.2px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+      background: rgba(52, 211, 153, 0.14); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    .badge.warn { background: rgba(251, 191, 36, 0.14); color: var(--amber); border-color: rgba(251, 191, 36, 0.35); }
+    .badge.info { background: rgba(56, 189, 248, 0.14); color: var(--accent); border-color: rgba(56, 189, 248, 0.35); }
+    .badge.purple { background: rgba(192, 132, 252, 0.14); color: var(--purple); border-color: rgba(192, 132, 252, 0.35); }
+    .badge.err { background: rgba(248, 113, 113, 0.14); color: var(--red); border-color: rgba(248, 113, 113, 0.35); }
+
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    input, select, textarea {
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+    button {
+      background: #1d4ed8;
+      color: #fff;
+      border: 1px solid #2563eb;
+      border-radius: 6px;
+      padding: 7px 13px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button:hover { background: #2563eb; }
+    button.secondary { background: var(--panel); border-color: var(--border); color: var(--text); }
+    button.secondary:hover { border-color: var(--accent); color: var(--accent); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      padding: 14px 24px 0;
+    }
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+    .stat-card .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-card .val { font-size: 20px; font-weight: 700; margin-top: 2px; color: #f8fafc; }
+    .stat-card .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      padding: 14px 24px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      background: transparent; border: 1px solid transparent; border-bottom: none;
+      color: var(--muted); padding: 9px 15px; border-radius: 8px 8px 0 0;
+      font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    .tab:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+    .tab.active {
+      background: var(--panel); color: var(--accent);
+      border-color: var(--border); margin-bottom: -1px;
+    }
+
+    main { padding: 18px 24px 40px; max-width: 1440px; margin: 0 auto; }
+    .panel {
+      display: none;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+    .panel.active { display: block; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+    .toolbar input[type="text"] { flex: 1 1 280px; }
+
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .card-header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+      margin-bottom: 6px;
+    }
+    .link-btn {
+      background: none; border: none; padding: 0; color: var(--accent);
+      font-family: var(--mono); font-size: 12px; cursor: pointer; text-decoration: underline;
+    }
+    .link-btn:hover { color: #7dd3fc; background: none; }
+    pre {
+      margin: 8px 0 0;
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      color: #cbd5e1;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); background: rgba(15, 23, 42, 0.5); }
+    tr:hover td { background: rgba(56, 189, 248, 0.04); }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .pill {
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; cursor: pointer;
+      background: #0b1220; border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.active, .pill:hover { border-color: var(--accent); color: var(--accent); }
+
+    .layer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 12px 0; }
+    .layer-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+    .layer-box h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; color: var(--accent); }
+    .layer-item { font-family: var(--mono); font-size: 12px; padding: 3px 0; border-bottom: 1px dashed #1e293b; }
+
+    .chat-box { max-height: 460px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+    .msg { padding: 10px 14px; border-radius: 8px; font-size: 13px; white-space: pre-wrap; }
+    .msg.user { background: #1e3a8a; align-self: flex-end; max-width: 82%; }
+    .msg.assistant { background: #0b1220; border: 1px solid var(--border); align-self: flex-start; max-width: 92%; }
+
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; max-width: 440px;
+      background: #0b1220; border: 1px solid var(--accent); color: var(--text);
+      padding: 10px 14px; border-radius: 8px; font-size: 13px; display: none; z-index: 50;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    }
+
+    /* Code viewer modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(980px, 96vw); max-height: 86vh; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column;
+    }
+    .modal-head {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .modal-body { padding: 12px 16px; overflow: auto; font-family: var(--mono); font-size: 12px; background: #0b1220; }
+    .code-line { display: flex; gap: 12px; padding: 1px 4px; }
+    .code-line.hl { background: rgba(56, 189, 248, 0.16); border-left: 3px solid var(--accent); }
+    .line-num { color: #64748b; min-width: 42px; text-align: right; user-select: none; }
+    .line-txt { white-space: pre; color: #e2e8f0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Ensemble Copilot</h1>
+      <span class="badge">100% Local &bull; Loopback Only</span>
+      <span id="parser-badge" class="badge info">Tree-sitter C / Java + Polyglot</span>
+    </div>
+    <div class="header-actions">
+      <input id="index-path" type="text" value="." placeholder="Relative path to index" style="width:170px" />
+      <button onclick="runIndex(false)">Index Path</button>
+      <button class="secondary" onclick="runIndex(true)">Index All Roots</button>
+      <button class="secondary" onclick="runEmbed()">Build Embeddings</button>
+      <a href="/docs" target="_blank" style="color:var(--muted);font-size:12px;margin-left:4px;">Swagger /docs</a>
+    </div>
+  </header>
+
+  <section class="stats-bar" id="stats-bar">
+    <div class="stat-card"><div class="label">Documents</div><div class="val" id="st-docs">0</div></div>
+    <div class="stat-card"><div class="label">Entities</div><div class="val" id="st-ents">0</div></div>
+    <div class="stat-card"><div class="label">Graph Edges</div><div class="val" id="st-edges">0</div><div class="sub" id="st-conf"></div></div>
+    <div class="stat-card"><div class="label">RAG Chunks</div><div class="val" id="st-chunks">0</div><div class="sub" id="st-emb">0 embedded</div></div>
+    <div class="stat-card"><div class="label">Compile Units</div><div class="val" id="st-cu">0</div></div>
+    <div class="stat-card"><div class="label">Inventory Items</div><div class="val" id="st-inv">0</div><div class="sub" id="st-plats"></div></div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab active" onclick="switchTab('search', this)">Hybrid Search</button>
+    <button class="tab" onclick="switchTab('trace', this)">Transaction Trace</button>
+    <button class="tab" onclick="switchTab('callgraph', this)">Call Graph</button>
+    <button class="tab" onclick="switchTab('processmap', this)">Process Map</button>
+    <button class="tab" onclick="switchTab('inventory', this)">Inventory &amp; Compile DB</button>
+    <button class="tab" onclick="switchTab('chat', this)">Local AI Chat (Ollama)</button>
+  </nav>
+
+  <main>
+    <!-- 1. HYBRID SEARCH -->
+    <section id="tab-search" class="panel active">
+      <div class="toolbar">
+        <input id="q-search" type="text" placeholder="Search code, symbols, SQL tables, Tuxedo services, GKE manifests, or natural language..." onkeydown="if(event.key==='Enter') runSearch()" />
+        <select id="q-kind">
+          <option value="">All kinds</option>
+          <option value="c_source">C source</option>
+          <option value="c_header">C header</option>
+          <option value="proc_c">Pro*C</option>
+          <option value="java_source">Java</option>
+          <option value="python_source">Python</option>
+          <option value="cobol">COBOL</option>
+          <option value="tuxedo_config">Tuxedo config</option>
+          <option value="tuxedo_fml">Tuxedo FML</option>
+          <option value="sql">Oracle SQL</option>
+          <option value="explain_plan">Explain Plan</option>
+          <option value="yaml">YAML / GKE / PubSub</option>
+          <option value="xml">XML / WebLogic / Maven</option>
+          <option value="shell">Shell</option>
+          <option value="perl">Perl</option>
+        </select>
+        <label class="muted" style="display:flex;align-items:center;gap:4px;">
+          <input id="q-use-emb" type="checkbox" checked /> Hybrid vectors
+        </label>
+        <button onclick="runSearch()">Search</button>
+      </div>
+      <div id="search-meta" class="muted" style="margin-bottom:10px;"></div>
+      <div id="search-results"></div>
+    </section>
+
+    <!-- 2. TRANSACTION TRACE -->
+    <section id="tab-trace" class="panel">
+      <div class="toolbar">
+        <input id="q-trace" type="text" placeholder="Start symbol/resource (e.g. billing-rating-api, POST /api/v1/invoices/charge, CALC_INV_SVC, BILLING.INVOICE)" onkeydown="if(event.key==='Enter') runTrace()" />
+        <select id="q-trace-dir">
+          <option value="both">Both directions</option>
+          <option value="downstream">Downstream</option>
+          <option value="upstream">Upstream</option>
+        </select>
+        <select id="q-trace-hops">
+          <option value="2">2 hops</option>
+          <option value="4" selected>4 hops</option>
+          <option value="6">6 hops</option>
+        </select>
+        <button onclick="runTrace()">Trace Flow</button>
+      </div>
+      <div id="trace-out"></div>
+    </section>
+
+    <!-- 3. CALL GRAPH -->
+    <section id="tab-callgraph" class="panel">
+      <div class="toolbar">
+        <input id="q-cg" type="text" placeholder="C / Java / Python / Oracle symbol (e.g. calculate_invoice, InvoiceController.charge)" onkeydown="if(event.key==='Enter') runCallGraph()" />
+        <select id="q-cg-dir">
+          <option value="both">Callers &amp; Callees</option>
+          <option value="callees">Callees (downstream)</option>
+          <option value="callers">Callers (upstream)</option>
+        </select>
+        <select id="q-cg-depth">
+          <option value="1">Depth 1</option>
+          <option value="2" selected>Depth 2</option>
+          <option value="3">Depth 3</option>
+          <option value="4">Depth 4</option>
+        </select>
+        <button onclick="runCallGraph()">Inspect Call Graph</button>
+      </div>
+      <div id="cg-out"></div>
+    </section>
+
+    <!-- 4. PROCESS MAP -->
+    <section id="tab-processmap" class="panel">
+      <div class="toolbar">
+        <input id="q-pm" type="text" placeholder="Optional domain filter (e.g. invoice, ar, rating, billing)" onkeydown="if(event.key==='Enter') runProcessMap()" />
+        <button onclick="runProcessMap()">Build Process Map</button>
+      </div>
+      <div id="pm-out"></div>
+    </section>
+
+    <!-- 5. INVENTORY & COMPILE DB -->
+    <section id="tab-inventory" class="panel">
+      <div class="pill-row" id="plat-pills">
+        <span class="pill active" onclick="setPlat('', this)">All Platforms</span>
+        <span class="pill" onclick="setPlat('gke', this)">GKE</span>
+        <span class="pill" onclick="setPlat('vm', this)">VMs / systemd</span>
+        <span class="pill" onclick="setPlat('pubsub', this)">Pub/Sub</span>
+        <span class="pill" onclick="setPlat('oracle', this)">Oracle</span>
+        <span class="pill" onclick="setPlat('java', this)">Java</span>
+        <span class="pill" onclick="setPlat('tuxedo', this)">Tuxedo</span>
+        <span class="pill" onclick="setPlat('weblogic', this)">WebLogic</span>
+        <span class="pill" onclick="setPlat('cobol', this)">COBOL</span>
+      </div>
+      <div class="toolbar">
+        <input id="q-inv" type="text" placeholder="Filter inventory by name, namespace/schema, or attribute..." onkeydown="if(event.key==='Enter') runInventory()" />
+        <button onclick="runInventory()">Query Inventory</button>
+        <button class="secondary" onclick="runCompileUnits()">Show Compile Units</button>
+      </div>
+      <div id="inv-out"></div>
+    </section>
+
+    <!-- 6. LOCAL AI CHAT -->
+    <section id="tab-chat" class="panel">
+      <div class="card-header" style="margin-bottom:10px;">
+        <div id="chat-status" class="muted">Checking local Ollama configuration...</div>
+        <button class="secondary" onclick="clearChat()">Clear Chat</button>
+      </div>
+      <div class="pill-row">
+        <span class="pill" onclick="usePrompt('Summarize the main billing and AR transaction flows across the indexed codebase with file:line citations.')">Summarize billing/AR flows</span>
+        <span class="pill" onclick="usePrompt('Find all Oracle tables modified by C, Pro*C, Java, or PL/SQL and list any explain-plan full table scans.')">Oracle tables &amp; FTS alerts</span>
+        <span class="pill" onclick="usePrompt('List all Tuxedo services, WebLogic WTC bridges, and Pub/Sub dead-letter queues found in the index.')">Tuxedo / WebLogic / PubSub</span>
+      </div>
+      <div class="chat-box" id="chat-box"></div>
+      <div class="toolbar">
+        <input id="q-chat" type="text" placeholder="Ask your local Ollama model about the indexed architecture..." onkeydown="if(event.key==='Enter') sendChat()" />
+        <button id="btn-chat" onclick="sendChat()">Send</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="modal-backdrop" id="code-modal" onclick="if(event.target===this) closeModal()">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <strong id="modal-title" class="mono"></strong>
+          <span id="modal-sub" class="muted" style="margin-left:8px;"></span>
+        </div>
+        <button class="secondary" onclick="closeModal()">Close</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    let currentPlat = "";
+    let chatHistory = [];
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { t.style.display = "none"; }, 4500);
+    }
+
+    function confBadge(conf) {
+      if (conf === "resolved") return `<span class="badge">${esc(conf)}</span>`;
+      if (conf === "ast" || conf === "parsed") return `<span class="badge info">${esc(conf)}</span>`;
+      if (conf === "ambiguous") return `<span class="badge warn">${esc(conf)}</span>`;
+      return `<span class="badge purple">${esc(conf || "heuristic")}</span>`;
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("tab-" + id).classList.add("active");
+      if (id === "inventory" && !document.getElementById("inv-out").innerHTML) runInventory();
+      if (id === "processmap" && !document.getElementById("pm-out").innerHTML) runProcessMap();
+      if (id === "chat") loadAssistantStatus();
+    }
+
+    async function refreshStats() {
+      try {
+        const res = await fetch("/stats");
+        const st = await res.json();
+        document.getElementById("st-docs").textContent = st.documents ?? 0;
+        document.getElementById("st-ents").textContent = st.entities ?? 0;
+        document.getElementById("st-edges").textContent = st.edges ?? 0;
+        document.getElementById("st-chunks").textContent = st.chunks ?? 0;
+        document.getElementById("st-emb").textContent = `${st.embedded_chunks ?? 0} embedded`;
+        document.getElementById("st-cu").textContent = st.compile_units ?? 0;
+        document.getElementById("st-inv").textContent = st.inventory_items ?? 0;
+        const conf = Object.entries(st.edge_confidence || {}).map(([k,v]) => `${k}:${v}`).join(" ");
+        document.getElementById("st-conf").textContent = conf || "no edges yet";
+        const plats = Object.entries(st.inventory_by_platform || {}).map(([k,v]) => `${k}:${v}`).join(" ");
+        document.getElementById("st-plats").textContent = plats || "none yet";
+      } catch (e) {
+        showToast("Failed to load stats: " + e.message);
+      }
+    }
+
+    async function runIndex(allRoots) {
+      try {
+        const url = allRoots ? "/index/all" : "/index";
+        const opts = allRoots
+          ? { method: "POST" }
+          : { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ path: document.getElementById("index-path").value || "." }) };
+        showToast(allRoots ? "Indexing all configured WORKSPACE_ROOTS..." : "Indexing path...");
+        const res = await fetch(url, opts);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Index failed");
+        showToast(`Indexed ${data.indexed} file(s), skipped ${data.skipped}, inventory: ${data.inventory_items_indexed ?? 0}`);
+        await refreshStats();
+      } catch (e) {
+        showToast("Error: " + e.message);
+      }
+    }
+
+    async function runEmbed() {
+      try {
+        showToast("Building local Ollama embeddings (nomic-embed-text)...");
+        const res = await fetch("/embeddings/build", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({ batch_size: 16, force: false })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Embedding failed");
+        showToast(`Embedded ${data.chunks_embedded} chunk(s) using local ${data.model}.`);
+        await refreshStats();
+      } catch (e) {
+        showToast("Embedding error: " + e.message);
+      }
+    }
+
+    async function openCodeModal(path, line) {
+      if (!path) return;
+      const start = Math.max(1, (line || 1) - 15);
+      const end = start + 65;
+      try {
+        const res = await fetch(`/document/lines?path=${encodeURIComponent(path)}&start_line=${start}&end_line=${end}`);
+        const data = await res.json();
+        if (data.error) { showToast(data.error); return; }
+        document.getElementById("modal-title").textContent = data.path;
+        document.getElementById("modal-sub").textContent = `${data.kind} • lines ${data.start_line}-${data.end_line} of ${data.total_lines}`;
+        const body = document.getElementById("modal-body");
+        body.innerHTML = (data.lines || []).map(l =>
+          `<div class="code-line ${l.line === line ? 'hl' : ''}"><span class="line-num">${l.line}</span><span class="line-txt">${esc(l.text)}</span></div>`
+        ).join("");
+        document.getElementById("code-modal").classList.add("open");
+      } catch (e) {
+        showToast("Could not read snippet: " + e.message);
+      }
+    }
+
+    function closeModal() {
+      document.getElementById("code-modal").classList.remove("open");
+    }
+
+    async function runSearch() {
+      const q = document.getElementById("q-search").value.trim();
+      if (!q) return;
+      const kind = document.getElementById("q-kind").value;
+      const useEmb = document.getElementById("q-use-emb").checked;
+      const params = new URLSearchParams({ q, limit: "15", use_embeddings: String(useEmb) });
+      if (kind) params.set("kind", kind);
+      const res = await fetch("/search/hybrid?" + params.toString());
+      const data = await res.json();
+      document.getElementById("search-meta").innerHTML =
+        `Mode: <span class="badge info">${esc(data.retrieval_mode)}</span> &bull; ` +
+        `${(data.results || []).length} hit(s) across ${data.total_chunks ?? 0} chunks (${data.embedded_chunks ?? 0} embedded)` +
+        (data.note ? ` &bull; <span style="color:var(--amber)">${esc(data.note)}</span>` : "");
+
+      const el = document.getElementById("search-results");
+      if (!(data.results || []).length) {
+        el.innerHTML = `<div class="muted">No matching chunks found. Index a workspace first or try different terms.</div>`;
+        return;
+      }
+      el.innerHTML = data.results.map(r => `
+        <div class="card">
+          <div class="card-header">
+            <button class="link-btn" onclick='openCodeModal(${JSON.stringify(r.path)}, ${r.start_line})'>${esc(r.citation)}</button>
+            <div>
+              <span class="badge info">${esc(r.kind)}</span>
+              <span class="muted" style="margin-left:6px;">score=${r.score} (lex=${r.lexical_score}, vec=${r.vector_score})</span>
+            </div>
+          </div>
+          ${r.symbol_hint ? `<div class="muted">Symbols: <span class="mono">${esc(r.symbol_hint)}</span></div>` : ""}
+          <pre>${esc(r.excerpt)}</pre>
+        </div>
+      `).join("");
+    }
+
+    async function runTrace() {
+      const start = document.getElementById("q-trace").value.trim();
+      if (!start) return;
+      const dir = document.getElementById("q-trace-dir").value;
+      const hops = document.getElementById("q-trace-hops").value;
+      const res = await fetch(`/trace?start=${encodeURIComponent(start)}&direction=${dir}&max_hops=${hops}&limit=150`);
+      const data = await res.json();
+      const out = document.getElementById("trace-out");
+
+      const confHtml = Object.entries(data.confidence_summary || {}).map(([k,v]) => `${confBadge(k)} <span class="muted">${v}</span>`).join(" &nbsp; ");
+      const gapsHtml = (data.gaps || []).map(g => `<div class="card" style="border-color:var(--amber);color:var(--amber);">${esc(g)}</div>`).join("");
+
+      const layersHtml = Object.entries(data.layers || {}).map(([layer, nodes]) => `
+        <div class="layer-box">
+          <h4>${esc(layer)} (${nodes.length})</h4>
+          ${nodes.slice(0, 15).map(n => `
+            <div class="layer-item">
+              ${n.source_path
+                ? `<button class="link-btn" onclick='openCodeModal(${JSON.stringify(n.source_path)}, ${n.start_line || 1})'>${esc(n.name)}</button>`
+                : esc(n.name)}
+              <span class="muted">(${esc(n.kind)})</span>
+            </div>
+          `).join("")}
+        </div>
+      `).join("");
+
+      const rowsHtml = (data.steps || []).map(s => `
+        <tr>
+          <td>${s.hop}</td>
+          <td class="mono">${esc(s.from)}</td>
+          <td><span class="badge info">${esc(s.relation)}</span></td>
+          <td class="mono">${esc(s.to)}</td>
+          <td>${confBadge(s.confidence)}</td>
+          <td><button class="link-btn" onclick='openCodeModal(${JSON.stringify(s.source_path)}, ${s.line || 1})'>${esc(s.evidence)}</button></td>
+        </tr>
+      `).join("");
+
+      out.innerHTML = `
+        <div style="margin-bottom:10px;">Seeds: <strong class="mono">${esc((data.seeds || []).join(", "))}</strong> &nbsp; ${confHtml}</div>
+        ${gapsHtml}
+        <div class="layer-grid">${layersHtml}</div>
+        ${rowsHtml ? `<table><thead><tr><th>Hop</th><th>From</th><th>Relation</th><th>To</th><th>Confidence</th><th>Evidence</th></tr></thead><tbody>${rowsHtml}</tbody></table>`
+                   : `<div class="muted">No edges found for "${esc(start)}".</div>`}
+      `;
+    }
+
+    async function runCallGraph() {
+      const symbol = document.getElementById("q-cg").value.trim();
+      if (!symbol) return;
+      const dir = document.getElementById("q-cg-dir").value;
+      const depth = document.getElementById("q-cg-depth").value;
+      const res = await fetch(`/call-graph?symbol=${encodeURIComponent(symbol)}&direction=${dir}&depth=${depth}&limit=100`);
+      const data = await res.json();
+      const out = document.getElementById("cg-out");
+
+      const nodesHtml = (data.nodes || []).map(n => `
+        <tr>
+          <td class="mono">${esc(n.name)}</td>
+          <td>${esc(n.kind)}</td>
+          <td class="mono">${esc(n.signature || "")}</td>
+          <td>${esc(n.c_standard || "-")}</td>
+          <td><button class="link-btn" onclick='openCodeModal(${JSON.stringify(n.source_path)}, ${n.start_line || 1})'>${esc(n.source_path)}:${n.start_line || 1}</button></td>
+        </tr>
+      `).join("");
+
+      const edgesHtml = (data.edges || []).map(e => `
+        <tr>
+          <td class="mono">${esc(e.source)}</td>
+          <td><span class="badge info">${esc(e.relation)}</span></td>
+          <td class="mono">${esc(e.target)}</td>
+          <td>${confBadge(e.confidence)}</td>
+          <td><button class="link-btn" onclick='openCodeModal(${JSON.stringify(e.source_path)}, ${e.line || 1})'>${esc(e.source_path)}:${e.line || 1}</button></td>
+        </tr>
+      `).join("");
+
+      out.innerHTML = `
+        <div class="muted" style="margin-bottom:8px;">Seeds: <strong class="mono">${esc((data.seeds || []).join(", "))}</strong> &bull; ${(data.nodes||[]).length} node(s), ${(data.edges||[]).length} edge(s)</div>
+        ${edgesHtml ? `<table><thead><tr><th>Caller</th><th>Relation</th><th>Callee</th><th>Confidence</th><th>Call Site</th></tr></thead><tbody>${edgesHtml}</tbody></table>` : `<div class="muted">No call edges found.</div>`}
+        ${nodesHtml ? `<h4 style="margin-top:16px;font-size:13px;">Matched Symbol Definitions</h4><table><thead><tr><th>Symbol</th><th>Kind</th><th>Signature</th><th>C Std</th><th>Location</th></tr></thead><tbody>${nodesHtml}</tbody></table>` : ""}
+      `;
+    }
+
+    async function runProcessMap() {
+      const q = document.getElementById("q-pm").value.trim();
+      const res = await fetch(`/process-map?q=${encodeURIComponent(q)}&limit=60`);
+      const data = await res.json();
+      const out = document.getElementById("pm-out");
+
+      const alertsHtml = (data.oracle_plan_alerts || []).map(a => `
+        <div class="card" style="border-color:var(--amber);">
+          <strong>Oracle Explain Plan Alert: ${esc(a.plan)}</strong>
+          <span class="badge warn" style="margin-left:8px;">Max Cost: ${a.max_cost}</span>
+          <div class="muted" style="margin-top:4px;">Full Table Scans: <span class="mono" style="color:var(--red)">${esc((a.full_table_scans||[]).join(", ") || "None")}</span></div>
+        </div>
+      `).join("");
+
+      const msgHtml = (data.messaging_topology || []).map(m => `
+        <tr>
+          <td class="mono">${esc(m.subscription)}</td>
+          <td class="mono">${esc(m.topic)}</td>
+          <td class="mono">${esc(m.dead_letter_topic || "-")}</td>
+          <td>${esc(m.max_delivery_attempts ?? "-")}</td>
+          <td class="mono">${esc(m.push_endpoint || "pull")}</td>
+        </tr>
+      `).join("");
+
+      const flowsHtml = (data.flows || []).map(f => `
+        <div class="card">
+          <div class="card-header">
+            <strong>${esc(f.entry)}</strong>
+            <div><span class="badge info">${esc(f.platform)}/${esc(f.item_type)}</span> <span class="muted">${f.step_count} steps</span></div>
+          </div>
+          <div class="muted">Code: <span class="mono">${esc((f.code_symbols||[]).slice(0,8).join(", ") || "-")}</span></div>
+          <div class="muted">Pub/Sub: <span class="mono">${esc((f.pubsub_resources||[]).join(", ") || "-")}</span></div>
+          <div class="muted">Oracle: <span class="mono">${esc((f.oracle_objects||[]).join(", ") || "-")}</span></div>
+        </div>
+      `).join("");
+
+      out.innerHTML = `
+        ${alertsHtml}
+        ${flowsHtml || `<div class="muted">No entry workload flows indexed yet.</div>`}
+        ${msgHtml ? `<h4 style="margin-top:16px;font-size:13px;">Pub/Sub Messaging Topology</h4><table><thead><tr><th>Subscription</th><th>Topic</th><th>Dead Letter Topic</th><th>Max Attempts</th><th>Delivery</th></tr></thead><tbody>${msgHtml}</tbody></table>` : ""}
+        <h4 style="margin-top:16px;font-size:13px;">Mermaid Flowchart Source</h4>
+        <pre>${esc(data.mermaid || "")}</pre>
+      `;
+    }
+
+    function setPlat(plat, el) {
+      currentPlat = plat;
+      document.querySelectorAll("#plat-pills .pill").forEach(p => p.classList.remove("active"));
+      el.classList.add("active");
+      runInventory();
+    }
+
+    async function runInventory() {
+      const q = document.getElementById("q-inv").value.trim();
+      const params = new URLSearchParams({ limit: "100" });
+      if (currentPlat) params.set("platform", currentPlat);
+      if (q) params.set("q", q);
+      const res = await fetch("/inventory?" + params.toString());
+      const data = await res.json();
+      const items = data.items || [];
+      const out = document.getElementById("inv-out");
+      if (!items.length) {
+        out.innerHTML = `<div class="muted">No inventory items found for this filter.</div>`;
+        return;
+      }
+      out.innerHTML = `<table><thead><tr><th>Platform</th><th>Type</th><th>Name</th><th>NS / Schema</th><th>Attributes</th><th>Source</th></tr></thead><tbody>` +
+        items.map(i => `
+          <tr>
+            <td><span class="badge info">${esc(i.platform)}</span></td>
+            <td class="mono">${esc(i.item_type)}</td>
+            <td class="mono"><strong>${esc(i.name)}</strong></td>
+            <td class="mono">${esc(i.namespace_or_schema || "-")}</td>
+            <td class="mono" style="max-width:420px;word-break:break-word;">${esc(JSON.stringify(i.attributes))}</td>
+            <td><button class="link-btn" onclick='openCodeModal(${JSON.stringify(i.source_path)}, ${i.start_line || 1})'>${esc(i.source_path.split(/[\\/]/).pop())}:${i.start_line || 1}</button></td>
+          </tr>
+        `).join("") + `</tbody></table>`;
+    }
+
+    async function runCompileUnits() {
+      const q = document.getElementById("q-inv").value.trim();
+      const res = await fetch(`/compile-units?q=${encodeURIComponent(q)}&limit=50`);
+      const data = await res.json();
+      const units = data.compile_units || [];
+      const out = document.getElementById("inv-out");
+      if (!units.length) {
+        out.innerHTML = `<div class="muted">No compile_commands.json units ingested yet.</div>`;
+        return;
+      }
+      out.innerHTML = `<table><thead><tr><th>File</th><th>Compiler</th><th>C Std</th><th>Defines</th><th>Include Dirs</th></tr></thead><tbody>` +
+        units.map(u => `
+          <tr>
+            <td class="mono">${esc(u.file_path)}</td>
+            <td class="mono">${esc(u.compiler)}</td>
+            <td><span class="badge info">${esc(u.c_standard)}</span></td>
+            <td class="mono">${esc(JSON.stringify(u.defines))}</td>
+            <td class="mono">${esc((u.include_dirs||[]).join("; "))}</td>
+          </tr>
+        `).join("") + `</tbody></table>`;
+    }
+
+    async function loadAssistantStatus() {
+      try {
+        const res = await fetch("/assistant/status");
+        const st = await res.json();
+        document.getElementById("chat-status").innerHTML =
+          `Local Ollama: <strong class="mono">${esc(st.model)}</strong> &bull; Embed: <strong class="mono">${esc(st.embed_model)}</strong> &bull; URL: <span class="mono">${esc(st.ollama_url)}</span> &bull; ${(st.tools||[]).length} read-only tools`;
+      } catch (e) {
+        document.getElementById("chat-status").textContent = "Could not load assistant status.";
+      }
+    }
+
+    function usePrompt(txt) {
+      document.getElementById("q-chat").value = txt;
+      sendChat();
+    }
+
+    function clearChat() {
+      chatHistory = [];
+      document.getElementById("chat-box").innerHTML = "";
+    }
+
+    async function sendChat() {
+      const input = document.getElementById("q-chat");
+      const q = input.value.trim();
+      if (!q) return;
+      input.value = "";
+      const box = document.getElementById("chat-box");
+      box.innerHTML += `<div class="msg user">${esc(q)}</div>`;
+      const thinking = document.createElement("div");
+      thinking.className = "msg assistant muted";
+      thinking.textContent = "Thinking locally via Ollama...";
+      box.appendChild(thinking);
+      box.scrollTop = box.scrollHeight;
+
+      document.getElementById("btn-chat").disabled = true;
+      try {
+        const res = await fetch("/assistant/chat", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({ question: q, history: chatHistory })
+        });
+        const data = await res.json();
+        const ans = data.answer || JSON.stringify(data);
+        thinking.className = "msg assistant";
+        thinking.textContent = ans + (data.tool_calls !== undefined ? `\n\n[model: ${data.model || "local"} | tools used: ${data.tool_calls}]` : "");
+        chatHistory.push({ role: "user", content: q }, { role: "assistant", content: ans });
+        if (chatHistory.length > 8) chatHistory = chatHistory.slice(-8);
+      } catch (e) {
+        thinking.className = "msg assistant";
+        thinking.textContent = "Error: " + e.message;
+      } finally {
+        document.getElementById("btn-chat").disabled = false;
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+
+    refreshStats();
+  </script>
+</body>
+</html>

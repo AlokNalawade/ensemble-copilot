@@ -1,0 +1,37 @@
+name: Ensemble Copilot Local
+version: 1.0.0
+schema: v1
+
+models:
+  - name: Qwen 3.8 27B via Ollama
+    provider: ollama
+    model: qwen3.8:27b
+    apiBase: http://127.0.0.1:11434
+    capabilities:
+      - tool_use
+    roles:
+      - chat
+      - edit
+      - apply
+      - autocomplete
+    defaultCompletionOptions:
+      contextLength: 16384
+
+  - name: Local embeddings
+    provider: ollama
+    model: nomic-embed-text
+    apiBase: http://127.0.0.1:11434
+    roles:
+      - embed
+
+context:
+  - provider: code
+  - provider: docs
+  - provider: diff
+
+mcpServers:
+  - name: ensemble-copilot
+    command: python
+    args:
+      - -m
+      - app.mcp_server
